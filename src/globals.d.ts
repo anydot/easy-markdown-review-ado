@@ -30,6 +30,8 @@ declare const __EMR_TELEMETRY_CONFIG__:
 // so read it as `typeof __EMR_DEV_FAULTS__ !== "undefined" && __EMR_DEV_FAULTS__`.
 declare const __EMR_DEV_FAULTS__: boolean | undefined;
 
+declare const __EMR_USERSCRIPT__: boolean | undefined;
+
 // Webpack's runtime public path (the bundle root URL). Absent in tests and
 // Storybook, so read it as `typeof __webpack_public_path__ === "string"`.
 declare const __webpack_public_path__: string | undefined;

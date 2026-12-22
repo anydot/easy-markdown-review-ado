@@ -80,6 +80,8 @@ export default defineConfig({
                 // PrTabApp's SDK/REST glue: PR context resolution and host routing.
                 "src/pr-tab/prContext.ts",
                 "src/pr-tab/prTabHost.ts",
+                // Runs from the emitted script in the standalone Chromium smoke test.
+                "src/userscript/**",
                 "src/hub/DocumentsApp.tsx",
                 "src/hub/DocumentsHubApp.tsx",
                 "src/hub/markdownReader.tsx",

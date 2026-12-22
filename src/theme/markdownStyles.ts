@@ -31,6 +31,10 @@ export function setMarkdownDark(isDark: boolean): void {
         document.head.appendChild(styleEl);
     }
 
-    styleEl.textContent = isDark ? darkCss : lightCss;
+    const css = isDark ? darkCss : lightCss;
+    styleEl.textContent =
+        typeof __EMR_USERSCRIPT__ !== "undefined" && __EMR_USERSCRIPT__
+            ? `@scope (#emr-userscript-panel) { ${css} }`
+            : css;
     currentDark = isDark;
 }

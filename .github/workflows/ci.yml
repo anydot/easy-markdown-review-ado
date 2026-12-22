@@ -73,3 +73,13 @@ jobs:
 
             - name: Build production bundle
               run: npm run build
+
+            - name: Build and verify Tampermonkey userscript
+              run: npm run build:userscript && npm run test:userscript
+
+            - name: Upload Tampermonkey userscript
+              uses: actions/upload-artifact@v4
+              with:
+                  name: tampermonkey-userscript
+                  path: build/userscript/*.user.js
+                  if-no-files-found: error

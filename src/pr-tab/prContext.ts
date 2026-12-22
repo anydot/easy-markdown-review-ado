@@ -61,7 +61,11 @@ export async function resolvePrTarget(log: BootLog): Promise<PrTarget> {
 }
 
 /** The PR's details from ADO: the PR, its updates and its changed files. */
-export async function resolvePrContext(target: PrTarget, log: BootLog): Promise<PrContext> {
+export async function resolvePrContext(
+    target: PrTarget,
+    log: BootLog,
+    orgUrl = resolveOrgUrl(),
+): Promise<PrContext> {
     const { config, pullRequestId, project } = target;
     const gitClient = sharedGitClient();
     const projectId = project.id;
@@ -80,7 +84,6 @@ export async function resolvePrContext(target: PrTarget, log: BootLog): Promise<
     const repositoryId = pr.repository.id;
     // Typed required, but the ADO REST payload can omit the repository name.
     const repositoryName = (pr.repository.name as string | undefined) ?? "";
-    const orgUrl = resolveOrgUrl();
     log("got pull request", { repositoryId, title: pr.title });
 
     const { iterations, latest, changes } = fileChanges;

@@ -131,6 +131,12 @@ function loadExporter(): Promise<ExportToSvg> {
  * before the library loads, so a bad file never pays for the download.
  */
 export async function renderExcalidrawSvgBlob(content: ArrayBuffer): Promise<Blob> {
+    if (typeof __EMR_USERSCRIPT__ !== "undefined" && __EMR_USERSCRIPT__) {
+        throw new ExcalidrawSceneError(
+            "Open the drawing in Azure DevOps Files. This userscript does not include Excalidraw fonts.",
+        );
+    }
+
     const scene = parseExcalidrawScene(new TextDecoder().decode(content));
     const exportSvg = await loadExporter();
 

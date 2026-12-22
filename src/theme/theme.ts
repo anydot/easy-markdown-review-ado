@@ -86,12 +86,12 @@ export function resolveHostTheme(): EmrTheme {
  * stylesheet and write `data-emr-theme` so the `--emr-*` chrome variables
  * flip. Idempotent and safe before the DOM is ready.
  */
-function applyHostTheme(): void {
+function applyHostTheme(root = document.documentElement): void {
     const theme = resolveHostTheme();
     setMarkdownDark(isDarkTheme(theme));
     // `data-emr-theme` rather than a class so we don't fight ADO's own
     // classes on `<html>`; styles.scss keys its selector on this attribute.
-    document.documentElement.setAttribute("data-emr-theme", theme);
+    root.setAttribute("data-emr-theme", theme);
 }
 
 /**
@@ -113,10 +113,10 @@ export function refreshHostTheme(): void {
  * switch). MutationObserver and media-query listeners are belt-and-braces.
  * Returns an unsubscribe function; safe to call before the DOM is ready.
  */
-export function syncHostTheme(): () => void {
+export function syncHostTheme(root?: HTMLElement): () => void {
     if (typeof document === "undefined") return () => {};
 
-    const evaluate = () => applyHostTheme();
+    const evaluate = () => applyHostTheme(root);
     evaluate();
 
     const cleanups: Array<() => void> = [];

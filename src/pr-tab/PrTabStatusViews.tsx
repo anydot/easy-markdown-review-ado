@@ -122,14 +122,16 @@ export function BootErrorView({
  */
 export function NoMarkdownFilesView({
     onBrowseDocuments,
-}: Readonly<{ onBrowseDocuments: () => void }>): ReactElement {
+}: Readonly<{ onBrowseDocuments?: () => void }>): ReactElement {
     return (
         <div className="emr-error" style={MUTED}>
             <h2>{t("hub.prTab.noMarkdown.title")}</h2>
             <p>{t("hub.prTab.noMarkdown.body")}</p>
-            <button type="button" className="emr-error-retry" onClick={() => onBrowseDocuments()}>
-                {t("hub.prTab.noMarkdown.browse")}
-            </button>
+            {onBrowseDocuments && (
+                <button type="button" className="emr-error-retry" onClick={onBrowseDocuments}>
+                    {t("hub.prTab.noMarkdown.browse")}
+                </button>
+            )}
         </div>
     );
 }
@@ -140,19 +142,21 @@ export function NoMarkdownFilesView({
  */
 export function PrDocNavTitle({
     onOpenDocuments,
-}: Readonly<{ onOpenDocuments: () => void }>): ReactElement {
+}: Readonly<{ onOpenDocuments?: () => void }>): ReactElement {
     return (
         <>
             <span className="emr-docnav-title">{t("common.documents")}</span>
-            <button
-                type="button"
-                className="emr-icon-btn"
-                title={t("hub.prTab.openAllDocuments.title")}
-                aria-label={t("hub.prTab.openAllDocuments.label")}
-                onClick={() => onOpenDocuments()}
-            >
-                <OpenElsewhereIcon />
-            </button>
+            {onOpenDocuments && (
+                <button
+                    type="button"
+                    className="emr-icon-btn"
+                    title={t("hub.prTab.openAllDocuments.title")}
+                    aria-label={t("hub.prTab.openAllDocuments.label")}
+                    onClick={onOpenDocuments}
+                >
+                    <OpenElsewhereIcon />
+                </button>
+            )}
         </>
     );
 }
