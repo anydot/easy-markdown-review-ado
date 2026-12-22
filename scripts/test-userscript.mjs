@@ -98,7 +98,17 @@ async function mockAdo(route) {
     if (request.isNavigationRequest()) {
         return route.fulfill({
             contentType: "text/html",
-            body: '<!doctype html><html lang="en"><body><main id="root">Native PR content</main></body></html>',
+            body: `<!doctype html><html lang="en"><body><main id="root">
+                <div class="repos-pr-details-page" style="display:flex;flex-direction:column;height:95vh">
+                    <h1>Native PR header</h1>
+                    <div class="repos-pr-details-page-tabbar">
+                        <div role="tablist">
+                            <button role="tab" aria-selected="true" class="selected">Files</button>
+                        </div>
+                    </div>
+                    <div class="page-content">Native PR content</div>
+                </div>
+            </main></body></html>`,
         });
     }
 
@@ -134,7 +144,12 @@ async function mockAdo(route) {
         ]);
     }
     if (path.endsWith("/iterations/1/changes")) {
-        return json({ changeEntries: [{ changeType: 2, item: { path: "/README.md" } }] });
+        return json({
+            changeEntries: ["/README.md", "/SECOND.md"].map((path) => ({
+                changeType: 2,
+                item: { path },
+            })),
+        });
     }
     if (path.endsWith("/filediffs")) {
         const diff = {
@@ -147,6 +162,12 @@ async function mockAdo(route) {
         return json([{ path: "/README.md", lineDiffBlocks: [diff] }]);
     }
     if (path.endsWith("/items")) {
+        if (searchParams.get("path") === "/SECOND.md") {
+            return route.fulfill({
+                contentType: "application/octet-stream",
+                body: "# Second document\n\nA second Markdown file.",
+            });
+        }
         const isBase = Array.from(searchParams.values()).includes(baseCommit);
         const paragraph = isBase ? "" : "Review this paragraph in the rendered document.";
         const generatedContent = [
@@ -230,19 +251,53 @@ try {
             warnings.push(message.text());
     });
     await page.goto(`${modern}${prPath}not-a-number`);
-    await expect(page.getByRole("button", { name: "Markdown Review" })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Markdown Review" })).toHaveCount(0);
+    const previousDraft = { path: "/SECOND.md", threadId: "__new__", body: "Existing draft" };
+    await page.evaluate(
+        (draft) => localStorage.setItem("emr:comment-draft:pr", JSON.stringify(draft)),
+        previousDraft,
+    );
     await page.goto(`${modern}${prPath}1?path=/native`);
-    const launcher = page.getByRole("button", { name: "Markdown Review" });
-    const panel = page.getByRole("dialog", { name: "Markdown Review" });
-    await launcher.click();
+    const tab = page.getByRole("tab", { name: "Markdown Review" });
+    const filesTab = page.getByRole("tab", { name: "Files" });
+    const panel = page.getByRole("tabpanel", { name: "Markdown Review" });
+    const nativeContent = page.getByText("Native PR content");
+    await expect(nativeContent).toBeVisible();
+    await tab.click();
     await expect(panel.getByRole("heading", { name: prHeading })).toBeVisible();
-    await expect(page.locator("#root")).toHaveText("Native PR content");
+    await expect(page.getByRole("heading", { name: "Native PR header" })).toBeVisible();
+    await expect(nativeContent).toBeHidden();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#root")).not.toHaveCSS("font-size", "14px");
     await expect(panel.locator(".emr-app")).toHaveCSS("display", "flex");
     await expect(panel.locator(".emr-diff-line-wash").first()).toBeVisible();
     await expect(panel.locator(".emr-math .katex")).toBeVisible();
     await expect(panel.locator('.emr-mermaid[data-hydrated="true"] svg')).toHaveCount(2);
     assert.equal(new URL(page.url()).searchParams.get("path"), "/native");
+
+    await panel.getByText("SECOND.md", { exact: true }).click();
+    await expect(panel.getByRole("heading", { name: "Second document" })).toBeVisible();
+    await panel.getByText("README.md", { exact: true }).click();
+    await expect(panel.getByRole("heading", { name: prHeading })).toBeVisible();
+
+    await panel.getByRole("button", { name: "New comment", exact: true }).click();
+    const fileDraft = panel.locator(".emr-balloon.is-draft");
+    await expect(fileDraft.locator("textarea")).toBeVisible();
+    await fileDraft.locator("textarea").fill("A draft to keep.");
+    await panel.getByText("SECOND.md", { exact: true }).click();
+    await expect(panel.getByRole("heading", { name: "Second document" })).toBeVisible();
+    await panel.getByRole("button", { name: "New comment", exact: true }).click();
+    const draftGuard = panel.getByRole("dialog", { name: "Unsaved comment draft" });
+    await expect(draftGuard).toHaveCSS("position", "absolute");
+    await draftGuard.getByRole("button", { name: "Keep editing" }).click();
+    await panel.getByText("README.md", { exact: true }).click();
+    await expect(fileDraft.locator("textarea")).toHaveValue("A draft to keep.");
+    await fileDraft.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(fileDraft).toHaveCount(0);
+    assert.deepEqual(
+        await page.evaluate(() => JSON.parse(localStorage.getItem("emr:comment-draft:pr"))),
+        previousDraft,
+    );
 
     await composeComment(panel, "A comment sent by the userscript.");
     const comment = panel
@@ -271,14 +326,15 @@ try {
 
     await page.evaluate((path) => history.pushState({}, "", path), `${prPath}2`);
     await expect(panel).toHaveCount(0);
-    await expect(launcher).toHaveCount(1);
-    await launcher.click();
+    await expect(tab).toHaveCount(1);
+    await tab.click();
     await expect(panel.getByRole("heading", { name: prHeading })).toBeVisible();
     await expect(comment).toHaveCount(0);
-    const closeButton = panel.getByRole("button", { name: "Close review" });
-    await closeButton.press("Escape");
+    await filesTab.click();
     await expect(panel).toHaveCount(0);
-    await expect(launcher).toBeFocused();
+    await expect(nativeContent).toBeVisible();
+    await expect(filesTab).toHaveAttribute("aria-selected", "true");
+    assert.equal(new URL(page.url()).searchParams.get("emr-open"), null);
 
     await page.goto(
         `${legacy}/Project/_git/Docs/pullrequest/2?_a=files&path=/docs/readme.md&emr-open=1`,

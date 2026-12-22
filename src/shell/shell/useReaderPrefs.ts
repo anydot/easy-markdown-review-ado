@@ -32,7 +32,7 @@ export const PREF_EVENT_COOLDOWN_MS = 3_000;
  * other.
  */
 export function useReaderPrefs(draftScope: DraftScope | undefined) {
-    const prefsScope: DraftScope = draftScope ?? "pr";
+    const prefsScope: DraftScope = draftScope === "hub" ? "hub" : "pr";
 
     const [readerPrefs, setReaderPrefs] = useState<ReaderPrefs>(() => readReaderPrefs(prefsScope));
 

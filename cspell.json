@@ -131,6 +131,7 @@
         "myvoice",
         "networkidle",
         "noninteractive",
+        "noshrink",
         "nosniff",
         "nullness",
         "Octicon",

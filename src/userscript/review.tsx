@@ -49,7 +49,7 @@ function pageHost(route: UserscriptPrRoute): PrPageHost {
 }
 
 export async function mountReview(
-    panel: HTMLDialogElement,
+    panel: HTMLElement,
     mount: HTMLElement,
     route: UserscriptPrRoute,
     signal: AbortSignal,

@@ -27,9 +27,9 @@ Review Markdown like a document, directly in Azure DevOps. Comment on rendered d
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in your browser.
 2. Open `easy-markdown-review.user.js` from the Assets section of a [GitHub Release](https://github.com/shudv/easy-markdown-review-ado/releases) to install it. For a CI build, download the `tampermonkey-userscript` artifact, extract the `.user.js`, and import it from the Tampermonkey dashboard.
-3. Sign in to Azure DevOps and open a PR on `dev.azure.com` or your `*.visualstudio.com` organization. Click **Markdown Review**. Close the panel to return to the native PR.
+3. Sign in to Azure DevOps and open a PR on `dev.azure.com` or your `*.visualstudio.com` organization. Select the **Markdown Review** PR tab to review documents in the page. Select **Files** or another PR tab to return to the native view. If the Marketplace extension is installed, the userscript tab is labeled **Markdown Review (userscript)**.
 
-Tampermonkey matches Azure DevOps URLs containing `/pullrequest/`. The **Markdown Review** button appears only on individual PR pages. If you navigate from another Azure DevOps page and the button does not appear, refresh the PR page.
+Tampermonkey matches Azure DevOps URLs containing `/pullrequest/`. If you navigate from another Azure DevOps page and the review tab does not appear, refresh the PR page.
 
 The userscript uses your current Azure DevOps permissions to read the PR and write comments and reactions on it. It does not need a PAT or an organization extension install. It does not include the Documents hub, Excalidraw rendering, or extension-only identity search. Review links open the panel for recipients who also have the userscript.
 

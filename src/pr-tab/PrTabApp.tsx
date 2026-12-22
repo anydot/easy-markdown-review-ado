@@ -126,6 +126,10 @@ export interface PrPageHost {
     openDoc(ctx: PrContext, target: DocLinkNavigation): void;
 }
 
+function prDraftScope(pageHost?: PrPageHost): "pr" | `userscript:${string}` {
+    return pageHost ? `userscript:${pageHost.pageUrl}` : "pr";
+}
+
 // eslint-disable-next-line max-lines-per-function, complexity -- One hook tree for host boot, recovery, and review wiring.
 export function PrTabApp({ pageHost }: Readonly<{ pageHost?: PrPageHost }>): ReactElement {
     const [ctx, setCtx] = useState<PrContext | null>(null);
@@ -643,7 +647,7 @@ export function PrTabApp({ pageHost }: Readonly<{ pageHost?: PrPageHost }>): Rea
                         currentUser={user}
                         commentApi={commentApi}
                         routedPr={routedPr}
-                        draftScope="pr"
+                        draftScope={prDraftScope(pageHost)}
                         fetchRemoteThreads={fetchRemoteThreads}
                         reviewIterationStops={ctx.reviewIterationStops}
                         reviewIterationBaseCommit={ctx.baseCommit}

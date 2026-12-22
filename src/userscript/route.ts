@@ -72,13 +72,21 @@ export function parseUserscriptPrRoute(url: URL): UserscriptPrRoute | undefined 
 }
 
 export function readReviewRoute(url: URL): Record<string, string> {
-    return Object.fromEntries(
+    const route = Object.fromEntries(
         REVIEW_PARAMS.flatMap((name) => {
             const value = url.searchParams.get(`${REVIEW_PREFIX}${name}`);
 
             return value === null ? [] : [[name, value]];
         }),
     );
+
+    const nativePath = url.searchParams.get("path");
+
+    if (url.searchParams.get(`${REVIEW_PREFIX}path`) === null && nativePath !== null) {
+        route["path"] = nativePath;
+    }
+
+    return route;
 }
 
 export function updateReviewRoute(url: URL, updates: Record<string, string>): URL {

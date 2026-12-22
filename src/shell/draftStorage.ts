@@ -10,7 +10,7 @@
 import type { TextQuoteAnchor } from "../types";
 
 /** Which review experience a draft belongs to. Each gets an isolated key. */
-export type DraftScope = "pr" | "hub";
+export type DraftScope = "pr" | "hub" | `userscript:${string}`;
 
 /**
  * Placeholder thread id for a *new comment* draft (one not yet attached to a
