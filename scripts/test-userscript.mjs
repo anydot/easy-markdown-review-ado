@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 
-const require = createRequire(import.meta.url);
 const directory = "build/userscript";
 const name = "easy-markdown-review.user.js";
 assert.deepEqual(await readdir(directory), [name], "The install must not require build sidecars");
@@ -59,16 +57,20 @@ for (const prefix of [
 }
 
 const dependencies = [];
-for (const [, pkg, version, path, hash] of script.matchAll(
-    /^\/\/ @require +https:\/\/cdn\.jsdelivr\.net\/npm\/(react(?:-dom)?)@([\d.]+)\/([^#]+)#sha256=([a-f0-9]+)$/gm,
-)) {
-    const manifest = require.resolve(`${pkg}/package.json`);
-    const bytes = await readFile(join(dirname(manifest), path));
-    assert.equal(JSON.parse(await readFile(manifest, "utf8")).version, version);
+for (const [, entry] of metadata.matchAll(/^\/\/ @require +(\S+)$/gm)) {
+    const pinned =
+        /^https:\/\/cdn\.jsdelivr\.net\/npm\/([^@/]+)@([\d.]+)\/([^#]+)#sha256=([a-f0-9]{64})$/.exec(
+            entry,
+        );
+    assert.ok(pinned, `Expected a version and SHA-256 pin for ${entry}`);
+    const [, pkg, version, path, hash] = pinned;
+    const root = join("node_modules", pkg);
+    const bytes = await readFile(join(root, path));
+    assert.equal(JSON.parse(await readFile(join(root, "package.json"), "utf8")).version, version);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), hash);
     dependencies.push(bytes.toString("utf8"));
 }
-assert.equal(dependencies.length, 2);
+assert.ok(Buffer.byteLength(script) < 5 * 1024 ** 2, "Keep the userscript under 5 MiB");
 
 const browser = await chromium.launch({ channel: process.env.EMR_BROWSER_CHANNEL });
 const user = { id: "3d43770a-b82e-4154-9897-d5294e100afd", displayName: "Review User" };
@@ -147,9 +149,21 @@ async function mockAdo(route) {
     if (path.endsWith("/items")) {
         const isBase = Array.from(searchParams.values()).includes(baseCommit);
         const paragraph = isBase ? "" : "Review this paragraph in the rendered document.";
+        const generatedContent = [
+            "Euler's identity: $e^{i\\pi}+1=0$",
+            "```mermaid",
+            "graph TD",
+            "First --> Second",
+            "```",
+            "```mermaid",
+            "mindmap",
+            "  root",
+            "    child",
+            "```",
+        ].join("\n");
         return route.fulfill({
             contentType: "application/octet-stream",
-            body: `# ${prHeading}\n\n${paragraph}\n`,
+            body: `# ${prHeading}\n\n${paragraph}\n\n${generatedContent}\n`,
         });
     }
     if (path.endsWith("/threads") && method === "GET") return json(prId === 1 ? posted : []);
@@ -226,6 +240,8 @@ try {
     await expect(page.locator("#root")).not.toHaveCSS("font-size", "14px");
     await expect(panel.locator(".emr-app")).toHaveCSS("display", "flex");
     await expect(panel.locator(".emr-diff-line-wash").first()).toBeVisible();
+    await expect(panel.locator(".emr-math .katex")).toBeVisible();
+    await expect(panel.locator('.emr-mermaid[data-hydrated="true"] svg')).toHaveCount(2);
     assert.equal(new URL(page.url()).searchParams.get("path"), "/native");
 
     await composeComment(panel, "A comment sent by the userscript.");

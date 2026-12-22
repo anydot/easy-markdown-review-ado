@@ -33,7 +33,7 @@ Tampermonkey matches Azure DevOps URLs containing `/pullrequest/`. The **Markdow
 
 The userscript uses your current Azure DevOps permissions to read the PR and write comments and reactions on it. It does not need a PAT or an organization extension install. It does not include the Documents hub, Excalidraw rendering, or extension-only identity search. Review links open the panel for recipients who also have the userscript.
 
-To build locally, run `npm ci` and `npm run build:userscript`, then import `build/userscript/easy-markdown-review.user.js`. Tampermonkey loads pinned React and ReactDOM from jsDelivr. If your browser or organization blocks Tampermonkey or the dependency download, the panel will not start.
+To build locally, run `npm ci` and `npm run build:userscript`, then import `build/userscript/easy-markdown-review.user.js`. Tampermonkey loads version- and integrity-pinned browser builds of React, KaTeX, and several Mermaid dependencies from jsDelivr. The script still includes Mermaid's rendering code and the KaTeX fonts. If your browser or organization blocks Tampermonkey or the dependency downloads, the panel may not start.
 
 ## A note on code quality
 

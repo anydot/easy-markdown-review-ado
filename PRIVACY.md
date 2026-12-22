@@ -18,8 +18,8 @@ session.
 
 The userscript uses same-origin requests with the browser's Azure DevOps
 session. It does not request or store access tokens and does not send usage
-or error telemetry. Tampermonkey downloads pinned React libraries from
-jsDelivr. That download does not contain PR or repository data.
+or error telemetry. Tampermonkey downloads pinned JavaScript libraries from
+jsDelivr. Those downloads do not contain PR or repository data.
 
 ## Usage and error data
 
