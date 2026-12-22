@@ -37,15 +37,25 @@ let workItems: WorkItemTrackingRestClient | null = null;
 function createClient<T>(clientClass: { new (options: object): T; RESOURCE_AREA_ID: string }): T {
     let lookup: Promise<string> | null = null;
 
-    const resolveRoot = (): Promise<string> =>
-        (lookup ??= SDK.getService<ILocationService>(CommonServiceIds.LocationService)
-            .then((locations) => locations.getResourceAreaLocation(clientClass.RESOURCE_AREA_ID))
-            .catch((err: unknown) => {
-                lookup = null;
-                throw err;
-            }));
+    const lookupRoot = (): Promise<string> =>
+        SDK.getService<ILocationService>(CommonServiceIds.LocationService).then((locations) =>
+            locations.getResourceAreaLocation(clientClass.RESOURCE_AREA_ID),
+        );
 
-    resolveRoot().catch(() => undefined);
+    const resolveRoot = (): Promise<string> => {
+        if (typeof __EMR_USERSCRIPT__ !== "undefined" && __EMR_USERSCRIPT__) return lookupRoot();
+
+        lookup ??= lookupRoot().catch((err: unknown) => {
+            lookup = null;
+            throw err;
+        });
+
+        return lookup;
+    };
+
+    if (typeof __EMR_USERSCRIPT__ === "undefined" || !__EMR_USERSCRIPT__) {
+        resolveRoot().catch(() => undefined);
+    }
 
     const rootPath: PromiseLike<string> = {
         then: (onResolved, onRejected) => resolveRoot().then(onResolved, onRejected),

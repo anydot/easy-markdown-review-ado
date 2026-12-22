@@ -135,6 +135,19 @@ describe("parseExcalidrawScene", () => {
 });
 
 describe("renderExcalidrawSvgBlob", () => {
+    it("does not load the exporter or its fonts in the userscript", async () => {
+        vi.stubGlobal("__EMR_USERSCRIPT__", true);
+
+        try {
+            const { renderExcalidrawSvgBlob, ExcalidrawSceneError } = await freshModule();
+            await expect(renderExcalidrawSvgBlob(excalidrawSceneBytes())).rejects.toThrow(
+                ExcalidrawSceneError,
+            );
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("exports the scene as a light-mode SVG blob", async () => {
         const { renderExcalidrawSvgBlob } = await freshModule();
         const blob = await renderExcalidrawSvgBlob(excalidrawSceneBytes());

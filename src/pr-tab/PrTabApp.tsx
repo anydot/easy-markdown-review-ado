@@ -9,7 +9,7 @@ import { type ReactElement, useCallback, useEffect, useMemo, useState } from "re
 import * as SDK from "azure-devops-extension-sdk";
 import { PullRequestStatus } from "azure-devops-extension-api/Git";
 
-import { Shell, type RoutedPrInfo } from "../shell/Shell";
+import { Shell, type DocLinkNavigation, type RoutedPrInfo } from "../shell/Shell";
 import type { ReviewIterationRange } from "../shell/shellHelpers";
 import { AvatarImageContext } from "../shell/components/Avatar";
 import { backLinkUrl } from "../shell/backLink";
@@ -33,6 +33,7 @@ import {
     PATH_LINK_PARAM,
     withDeepLinkTarget,
     type DeepLinkBuilder,
+    type DeepLinkTarget,
 } from "../shell/deepLink";
 import {
     markAppReady,
@@ -117,8 +118,20 @@ function bootLog(step: string, extra?: unknown): void {
     console.log(`[PrTabApp] ${step}`, extra ?? "");
 }
 
-// eslint-disable-next-line max-lines-per-function -- PR tab root inside the Azure DevOps SDK: boot states, PR context, update comparison and routing into Shell. Logic is extracted to tested modules; the rest is host wiring.
-export function PrTabApp(): ReactElement {
+export interface PrPageHost {
+    orgUrl: string;
+    pageUrl: string;
+    readUser(): Promise<Parameters<typeof commentAuthorFromUser>[0]>;
+    reviewLink(path: string, target: DeepLinkTarget, range?: IterationParams): string;
+    openDoc(ctx: PrContext, target: DocLinkNavigation): void;
+}
+
+function prDraftScope(pageHost?: PrPageHost): "pr" | `userscript:${string}` {
+    return pageHost ? `userscript:${pageHost.pageUrl}` : "pr";
+}
+
+// eslint-disable-next-line max-lines-per-function, complexity -- One hook tree for host boot, recovery, and review wiring.
+export function PrTabApp({ pageHost }: Readonly<{ pageHost?: PrPageHost }>): ReactElement {
     const [ctx, setCtx] = useState<PrContext | null>(null);
     const [user, setUser] = useState<CommentAuthor | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -168,11 +181,16 @@ export function PrTabApp(): ReactElement {
 
     // Show the PR (as cached, or as ADO has it) at the route's targets.
     const showPr = useCallback(
-        (context: PrContext, route: Record<string, string>, cached: boolean) => {
+        (
+            context: PrContext,
+            route: Record<string, string>,
+            cached: boolean,
+            pageUser?: Parameters<typeof commentAuthorFromUser>[0],
+        ) => {
             notePrShown(context, cached, bootLog);
             setCtx(context);
             setCheckingForUpdates(cached);
-            setUser(commentAuthorFromUser(SDK.getUser()));
+            setUser(commentAuthorFromUser(pageUser ?? SDK.getUser()));
 
             const seed = resolvePrTabRouteSeed(
                 route,
@@ -201,16 +219,21 @@ export function PrTabApp(): ReactElement {
                 bootLog("resolving pr context");
                 const bootStartedAt = Date.now();
                 const target = await resolvePrTarget(bootLog);
-                const loading = resolvePrContext(target, bootLog);
+                const loading = resolvePrContext(target, bootLog, pageHost?.orgUrl);
                 // Awaited below; this only keeps an early failure from reading as unhandled.
                 loading.catch(() => undefined);
-                const route = await readBootRoute();
+
+                const [route, pageUser] = await Promise.all([
+                    readBootRoute(),
+                    pageHost?.readUser(),
+                ]);
+
                 if (superseded()) return;
                 // A PR this browser opened before shows at once while ADO loads it.
                 const cacheKey = prCacheKey(target.project.id, target.pullRequestId);
                 const cached = readCachedPr(cacheKey);
                 const shown = cached && cachedPrFitsRoute(route, cached) ? cached : undefined;
-                if (shown) showPr(shown, route, true);
+                if (shown) showPr(shown, route, true, pageUser);
                 const context = await loading;
                 if (superseded()) return;
                 adoSession.noteSuccess(bootStartedAt);
@@ -226,7 +249,7 @@ export function PrTabApp(): ReactElement {
                 // Pushed to since it was cached: the reader reopens on it (see `key`).
                 setDiffsByFile({});
                 setOriginalSourcesByFile({});
-                showPr(context, route, false);
+                showPr(context, route, false, pageUser);
             } catch (err: unknown) {
                 const refresh = await detectSessionRefreshing(err, readHostToken);
                 if (superseded()) return;
@@ -266,7 +289,7 @@ export function PrTabApp(): ReactElement {
         return () => {
             run.superseded = true;
         };
-    }, [bootAttempt, showPr]);
+    }, [bootAttempt, pageHost, showPr]);
 
     // Auto-recover from the token dead-window, whichever comes first:
     //   - the shared session monitor sees the host hand out a fresh token (it
@@ -402,15 +425,16 @@ export function PrTabApp(): ReactElement {
     // assembled from the PR's org/project/repo/id (see `buildPrWebUrl`).
     const prWebUrl = useMemo(
         () =>
-            ctx
+            pageHost?.pageUrl ??
+            (ctx
                 ? buildPrWebUrl(ctx.pr, {
                       orgUrl: ctx.orgUrl,
                       projectName: ctx.projectName,
                       repositoryName: ctx.repositoryName,
                       pullRequestId: ctx.pullRequestId,
                   })
-                : undefined,
-        [ctx],
+                : undefined),
+        [ctx, pageHost],
     );
 
     // Shareable-link builder ("Link to comment", heading links): the PR page with
@@ -419,6 +443,10 @@ export function PrTabApp(): ReactElement {
     // PR URL or extension identity can't be resolved — the link affordances are
     // then hidden rather than copying a dead iframe URL.
     const buildDeepLink = useMemo<DeepLinkBuilder | null>(() => {
+        if (pageHost) {
+            return (target) => pageHost.reviewLink(activeDocPath, target, activeIterationParams);
+        }
+
         const ext = readExtensionIdentity();
 
         const base = ext
@@ -426,7 +454,7 @@ export function PrTabApp(): ReactElement {
             : undefined;
 
         return hasText(base) ? (target) => withDeepLinkTarget(base, target) : null;
-    }, [prWebUrl, activeDocPath, activeIterationParams]);
+    }, [prWebUrl, activeDocPath, activeIterationParams, pageHost]);
 
     // `[[_TOSP_]]` subpage tables list the page's folder as this PR has it —
     // or, for an earlier PR update, as that update had it.
@@ -501,6 +529,13 @@ export function PrTabApp(): ReactElement {
             pullRequestId: ctx.pullRequestId,
             project: ctx.projectId,
             backLinkFor: (thread) => {
+                if (pageHost) {
+                    return pageHost.reviewLink(thread.filePath, {
+                        kind: "comment",
+                        threadId: thread.linkKey,
+                    });
+                }
+
                 const ext = readExtensionIdentity();
 
                 return backLinkUrl(
@@ -509,7 +544,7 @@ export function PrTabApp(): ReactElement {
                 );
             },
         });
-    }, [ctx, prWebUrl]);
+    }, [ctx, pageHost, prWebUrl]);
 
     // Stable closure fetching the latest threads for this PR, used by Shell's
     // `useThreadSync` to poll ~30s while visible. Must stay referentially stable.
@@ -568,7 +603,9 @@ export function PrTabApp(): ReactElement {
     if (pr.files.length === 0) {
         return (
             <NoMarkdownFilesView
-                onBrowseDocuments={() => void openRepositoryDocuments(ctx, "empty-pr")}
+                onBrowseDocuments={
+                    pageHost ? undefined : () => void openRepositoryDocuments(ctx, "empty-pr")
+                }
             />
         );
     }
@@ -594,7 +631,11 @@ export function PrTabApp(): ReactElement {
                         listFolder={listFolder}
                         docNavTitleSlot={
                             <PrDocNavTitle
-                                onOpenDocuments={() => void openRepositoryDocuments(ctx, "nav")}
+                                onOpenDocuments={
+                                    pageHost
+                                        ? undefined
+                                        : () => void openRepositoryDocuments(ctx, "nav")
+                                }
                             />
                         }
                         loadFileSource={loadFileSource}
@@ -606,7 +647,7 @@ export function PrTabApp(): ReactElement {
                         currentUser={user}
                         commentApi={commentApi}
                         routedPr={routedPr}
-                        draftScope="pr"
+                        draftScope={prDraftScope(pageHost)}
                         fetchRemoteThreads={fetchRemoteThreads}
                         reviewIterationStops={ctx.reviewIterationStops}
                         reviewIterationBaseCommit={ctx.baseCommit}
@@ -672,7 +713,8 @@ export function PrTabApp(): ReactElement {
                             });
                         }}
                         onDocNavigate={(target) => {
-                            void openDocTarget(ctx, target);
+                            if (pageHost) pageHost.openDoc(ctx, target);
+                            else void openDocTarget(ctx, target);
                         }}
                     />
                 </DeepLinkContext.Provider>

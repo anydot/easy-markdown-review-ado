@@ -1,8 +1,8 @@
 # Privacy policy
 
 Easy Markdown Review runs in your browser inside Azure DevOps. It does not
-operate its own servers. Its only outbound traffic outside Azure DevOps is the
-optional usage and error data described below.
+operate its own servers. See below for optional Marketplace telemetry,
+userscript dependencies, and external Markdown content.
 
 ## Data access
 
@@ -13,6 +13,13 @@ The extension uses Azure DevOps permissions to:
 
 Data access occurs between your browser and Azure DevOps using your existing
 session.
+
+## Tampermonkey userscript
+
+The userscript uses same-origin requests with the browser's Azure DevOps
+session. It does not request or store access tokens and does not send usage
+or error telemetry. Tampermonkey downloads pinned JavaScript libraries from
+jsDelivr. Those downloads do not contain PR or repository data.
 
 ## Usage and error data
 

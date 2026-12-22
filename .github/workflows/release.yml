@@ -12,6 +12,30 @@ permissions:
     contents: write
 
 jobs:
+    userscript:
+        name: Build and attach Tampermonkey userscript
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.event.release.tag_name }}
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - run: npm ci
+            - run: npm run build:userscript
+            - run: npx playwright install --with-deps chromium
+            - run: npm run test:userscript
+
+            - name: Attach userscript to GitHub Release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ github.event.release.tag_name }}
+              run: gh release upload "$RELEASE_TAG" build/userscript/*.user.js --clobber
+
     publish:
         name: Package & publish
         if: github.event.release.prerelease == false

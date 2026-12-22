@@ -117,7 +117,7 @@ export function Shell(props: Readonly<ShellProps>): ReactElement {
 
     // The routed-PR pill is redundant in the PR tab (comments obviously belong to
     // the current PR), so suppress it there.
-    const hidePrPill = props.draftScope === "pr";
+    const hidePrPill = props.draftScope !== undefined && props.draftScope !== "hub";
 
     // The Documents Hub reviews a SINGLE file at a time against the latest master
     // (it merely borrows a completed PR — possibly one of several — to host the

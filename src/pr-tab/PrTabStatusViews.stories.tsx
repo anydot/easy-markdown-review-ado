@@ -154,6 +154,23 @@ export const DocNavTitleWithDocumentsLink: StoryObj<typeof PrDocNavTitle> = {
     },
 };
 
+export const WithoutDocumentsHub: StoryObj = {
+    render: () => (
+        <>
+            <PrDocNavTitle />
+            <NoMarkdownFilesView />
+        </>
+    ),
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await expect(canvas.getByText("Documents", { exact: true })).toBeVisible();
+        await expect(
+            canvas.getByRole("heading", { name: "No Markdown files changed in this PR" }),
+        ).toBeVisible();
+        await expect(canvas.queryByRole("button", { name: /repository.*documents/i })).toBeNull();
+    },
+};
+
 const retrySlowBoot = fn();
 
 /**
